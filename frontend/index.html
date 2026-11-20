@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MatuTrade — Lighter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/styles.css?v=1.2.0" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%236d5efc'/><path d='M25 70 L45 45 L58 58 L75 30' stroke='%23fff' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============================== HEADER ============================== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 100 100" width="26" height="26"><path d="M22 72 L44 44 L58 58 L78 26" stroke="currentColor" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="brand-text">
+        <h1>MATU<span>TRADE</span></h1>
+        <div class="brand-sub">
+          <span class="dot-live" id="liveDot"></span>
+          <span id="connLabel">conectando…</span>
+          <span class="sep">·</span>
+          <span id="modeLabel">DEMO</span>
+          <span class="sep">·</span>
+          <span id="feedLabel">feed</span>
+          <span class="sep">·</span>
+          <span id="versionLabel" class="muted" title="Versão do servidor">v—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis">
+      <div class="kpi">
+        <label>Equity</label>
+        <strong id="kpiEquity" class="mono">$0.00</strong>
+        <small id="kpiBalance">saldo $0.00</small>
+      </div>
+      <div class="kpi">
+        <label>PnL aberto</label>
+        <strong id="kpiUnrealized" class="mono">$0.00</strong>
+        <small id="kpiExposure">exposição 0%</small>
+      </div>
+      <div class="kpi">
+        <label>PnL hoje</label>
+        <strong id="kpiToday" class="mono">$0.00</strong>
+        <small id="kpiRealized">total $0.00</small>
+      </div>
+      <div class="kpi">
+        <label>Win rate</label>
+        <strong id="kpiWinrate" class="mono">0%</strong>
+        <small id="kpiDeals">0 deals</small>
+      </div>
+      <div class="kpi">
+        <label>Drawdown</label>
+        <strong id="kpiDD" class="mono">0%</strong>
+        <small id="kpiPeak">pico $0</small>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="btnStart" class="btn primary">
+        <svg viewBox="0 0 24 24" width="15" height="15"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        Iniciar
+      </button>
+      <button id="btnStop" class="btn" disabled>
+        <svg viewBox="0 0 24 24" width="14" height="14"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+        Parar
+      </button>
+      <button id="btnPanic" class="btn danger" title="Fecha todas as posições a mercado">
+        <svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 2 1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z" fill="currentColor"/></svg>
+        Panic
+      </button>
+      <button id="btnSettings" class="btn icon-btn" title="Configurações">
+        <svg viewBox="0 0 24 24" width="17" height="17"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- =============================== GRID =============================== -->
+  <main class="grid">
+
+    <!-- ----------------------------- ESQUERDA ---------------------------- -->
+    <aside class="col col-left">
+      <section class="card markets-card">
+        <header class="card-head">
+          <h3>Top 20 <span class="muted">market cap</span></h3>
+          <button id="btnRefreshMarkets" class="icon-btn sm" title="Atualizar">
+            <svg viewBox="0 0 24 24" width="13" height="13"><path d="M17.65 6.35A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.76-4.24L13 11h8V3l-3.35 3.35z" fill="currentColor"/></svg>
+          </button>
+        </header>
+        <div class="market-search">
+          <input id="marketFilter" type="text" placeholder="Filtrar…" autocomplete="off" />
+        </div>
+        <div id="marketList" class="market-list">
+          <div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div>
+          <div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- ------------------------------ CENTRO ----------------------------- -->
+    <section class="col col-center">
+      <div class="card chart-card">
+        <div class="chart-toolbar">
+          <div class="symbol-info">
+            <span id="chartSymbol" class="symbol">BTCUSDT</span>
+            <span id="chartPrice" class="price mono">—</span>
+            <span id="chartChange" class="change pill">0.00%</span>
+          </div>
+          <div class="tf-group" id="tfGroup">
+            <button data-tf="5">5m</button>
+            <button data-tf="15" class="active">15m</button>
+            <button data-tf="60">1h</button>
+            <button data-tf="240">4h</button>
+          </div>
+          <button id="btnIndicators" class="icon-btn sm active" title="Supertrend na cor do gráfico">ST</button>
+        </div>
+        <div id="chart" class="chart"></div>
+        <div id="chartFallback" class="chart-fallback hidden">
+          Não foi possível carregar a biblioteca de gráficos (CDN offline).
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="card equity-card">
+          <header class="card-head">
+            <h3>Curva de capital</h3>
+            <span id="equityDelta" class="pill">0.00%</span>
+          </header>
+          <div id="equityChart" class="mini-chart"></div>
+        </div>
+
+        <div class="card risk-card">
+          <header class="card-head">
+            <h3>Risco</h3>
+            <span id="riskStatus" class="pill ok">OK</span>
+          </header>
+          <div id="riskBody" class="risk-body">
+            <div class="risk-bar"><span style="width:0%"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card logs-card">
+        <header class="card-head">
+          <h3>Log de execução</h3>
+          <div class="head-actions">
+            <span id="logCount" class="muted tiny">0</span>
+            <button id="btnClearLogs" class="icon-btn sm" title="Limpar">
+              <svg viewBox="0 0 24 24" width="12" height="12"><path d="M6 7h12l-1 14H7L6 7zm3-4h6v2H9V3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </header>
+        <div id="logList" class="logs"></div>
+      </div>
+    </section>
+
+    <!-- ----------------------------- DIREITA ----------------------------- -->
+    <aside class="col col-right">
+      <section class="card deals-card">
+        <header class="card-head">
+          <h3>Posições abertas</h3>
+          <span id="dealsCount" class="pill">0</span>
+        </header>
+        <div id="dealList" class="deal-list">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" width="28" height="28"><path d="M3 3h18v18H3z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 12h18M12 3v18" stroke="currentColor" stroke-width="1.4" opacity=".4"/></svg>
+            <p>Nenhuma posição aberta</p>
+            <small>Inicie o robô para começar</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="card active-card">
+        <header class="card-head">
+          <h3>Ativos do robô</h3>
+          <div class="head-actions">
+            <span id="activeCount" class="pill">0</span>
+            <button id="btnAddSymbol" class="icon-btn sm" title="Adicionar ativo" disabled>
+              <svg viewBox="0 0 24 24" width="13" height="13"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </header>
+        <div id="activeSymbols" class="active-symbols">
+          <div class="empty-state small"><p>Inicie o robô para gerenciar</p></div>
+        </div>
+        <div class="active-foot">
+          <span id="activeHint" class="muted tiny">Posições abertas 0/0</span>
+          <button id="btnManageSymbols" class="btn tiny ghost">Gerenciar</button>
+        </div>
+      </section>
+      <section class="card engine-card">
+        <header class="card-head"><h3>Motor</h3><span id="engineTicks" class="muted tiny">0 ticks</span></header>
+        <div id="engineInfo" class="engine-info"></div>
+        <div class="engine-plan" id="enginePlan"></div>
+      </section>
+
+    </aside>
+  </main>
+</div>
+
+<!-- ============================== DRAWER (CONFIG) ============================== -->
+<div id="overlay" class="overlay"></div>
+
+<aside id="drawer" class="drawer" aria-hidden="true">
+  <header class="drawer-head">
+    <div>
+      <h2>Configurações</h2>
+      <p class="muted tiny">Estratégia Martingale / DCA</p>
+    </div>
+    <button id="btnCloseDrawer" class="icon-btn">✕</button>
+  </header>
+
+  <div class="drawer-body">
+    <form id="configForm">
+      <fieldset>
+        <legend>Ordem base</legend>
+        <div class="grid2">
+          <label>Direção
+            <select name="side">
+              <option value="long">Long (compra)</option>
+              <option value="short">Short (venda)</option>
+            </select>
+          </label>
+          <label>Entrada
+            <select name="entry_mode">
+              <option value="immediate">Imediata</option>
+              <option value="rsi">RSI (reversão)</option>
+              <option value="trend">Tendência (indicador)</option>
+            </select>
+          </label>
+          <label>Timeframe do sinal
+            <select name="candle_interval">
+              <option value="5">5m</option>
+              <option value="15">15m</option>
+              <option value="60">1h</option>
+              <option value="240">4h</option>
+              <option value="D">1D</option>
+            </select>
+          </label>
+          <label>Indicador de tendência
+            <select name="trend_indicator">
+              <option value="macd">MACD</option>
+              <option value="adx">ADX / DI</option>
+              <option value="supertrend">Supertrend</option>
+              <option value="ichimoku">Ichimoku</option>
+              <option value="donchian">Donchian</option>
+            </select>
+          </label>
+          <label>Notional base (USD)<input type="number" name="base_order_usd" step="1" min="1" /></label>
+          <label>Alavancagem<input type="number" name="leverage" step="1" min="1" max="50" /></label>
+          <label class="switch-row wide">
+            <input type="checkbox" name="both_sides" />
+            <span>Operar comprado <b>e</b> vendido (direção pela tendência)</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Ordens de segurança (DCA)</legend>
+        <div class="grid2">
+          <label>Notional SO (USD)<input type="number" name="safety_order_usd" step="1" min="0" /></label>
+          <label>Multiplicador volume<input type="number" name="safety_order_scale" step="0.1" min="1" /></label>
+          <label>Máx. ordens<input type="number" name="max_safety_orders" step="1" min="0" max="20" /></label>
+          <label>Desvio inicial (%)<input type="number" name="price_deviation_pct" step="0.1" min="0.1" /></label>
+          <label>Escala do desvio<input type="number" name="deviation_scale" step="0.05" min="1" /></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Saídas</legend>
+        <div class="grid2">
+          <label>Take profit (%)<input type="number" name="take_profit_pct" step="0.1" min="0.1" /></label>
+          <label>TP scale<input type="number" name="tp_scale" step="0.1" min="0.1" /></label>
+          <label class="switch-row">
+            <input type="checkbox" name="use_stop_loss" />
+            <span>Usar stop loss</span>
+          </label>
+          <label>Stop loss (%)<input type="number" name="stop_loss_pct" step="0.5" min="0.5" /></label>
+          <label class="switch-row">
+            <input type="checkbox" name="trailing_enabled" />
+            <span>Trailing take profit</span>
+          </label>
+          <label>Ativação trailing (%)<input type="number" name="trailing_activation_pct" step="0.1" min="0.1" /></label>
+          <label>Recuo trailing (%)<input type="number" name="trailing_deviation_pct" step="0.1" min="0.1" /></label>
+          <label>Cooldown (s)<input type="number" name="cooldown_sec" step="5" min="0" /></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Gestão de risco</legend>
+        <div class="grid2">
+          <label>Máx. deals<input type="number" name="max_open_deals" step="1" min="1" /></label>
+          <label>Exposição máx. (% equity)<input type="number" name="max_exposure_pct" step="10" min="10" /></label>
+          <label>Perda diária máx. (%)<input type="number" name="max_daily_loss_pct" step="0.5" min="0.5" /></label>
+          <label>Drawdown máx. (%)<input type="number" name="max_drawdown_pct" step="1" min="1" /></label>
+          <label>Perdas consecutivas<input type="number" name="max_consecutive_losses" step="1" min="1" /></label>
+          <label>Cooldown pós-loss (s)<input type="number" name="cooldown_after_loss_sec" step="10" min="0" /></label>
+        </div>
+      </fieldset>
+
+      <div id="planPreview" class="plan-preview"></div>
+    </form>
+  </div>
+
+  <footer class="drawer-foot">
+    <button id="btnBacktest" class="btn ghost">Backtest</button>
+    <button id="btnBacktestPortfolio" class="btn ghost" title="Backtest dos 20 pares simultâneos">Top 20</button>
+    <button id="btnResetRisk" class="btn ghost">Resetar risco</button>
+    <button id="btnSaveConfig" class="btn primary">Salvar</button>
+  </footer>
+</aside>
+
+<!-- ============================== START MODAL ============================== -->
+<div id="startModal" class="modal" aria-hidden="true">
+  <div class="modal-card">
+    <header class="modal-head">
+      <div>
+        <h2>Iniciar robô</h2>
+        <p class="muted tiny">Escolha o ambiente e os ativos</p>
+      </div>
+      <button id="btnCloseStart" class="icon-btn">✕</button>
+    </header>
+
+    <div class="modal-body">
+      <div class="mode-select" id="modeSelect">
+        <button data-mode="paper" class="active"><strong>Paper</strong><small>simulação local</small></button>
+        <button data-mode="demo"><strong>Demo</strong><small>paper (seguro)</small></button>
+        <button data-mode="live"><strong>Live</strong><small>Lighter mainnet</small></button>
+      </div>
+
+      <div class="start-tools">
+        <span class="muted tiny">Símbolos (top 20)</span>
+        <div class="head-actions">
+          <button class="btn tiny ghost" id="btnSelectTop5">Top 5</button>
+          <button class="btn tiny ghost" id="btnSelectAll">Todos</button>
+          <button class="btn tiny ghost" id="btnSelectNone">Limpar</button>
+        </div>
+      </div>
+      <div id="symbolPicker" class="symbol-picker-grid"></div>
+
+      <div class="limits-row compact">
+        <label>Máx. posições simultâneas
+          <input type="number" id="startMaxDeals" min="1" max="50" step="1" value="5">
+        </label>
+        <span id="startMaxHint" class="muted tiny">Posições abrem conforme o limite e a exposição permitirem</span>
+      </div>
+
+      <div id="startSummary" class="start-summary"></div>
+    </div>
+
+    <footer class="modal-foot">
+      <button id="btnConfirmStart" class="btn primary big">▶ Iniciar robô</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ============================== ADD SYMBOLS ============================== -->
+<div id="addSymbolModal" class="modal" aria-hidden="true">
+  <div class="modal-card">
+    <header class="modal-head">
+      <div>
+        <h2>Adicionar ativos</h2>
+        <p class="muted tiny">Escolha quais ativos o robô deve operar agora</p>
+      </div>
+      <button id="btnCloseAddSymbol" class="icon-btn">✕</button>
+    </header>
+    <div class="modal-body">
+      <div class="limits-row">
+        <label>Máx. posições simultâneas
+          <input type="number" id="maxDealsInput" min="1" max="50" step="1" value="5">
+        </label>
+        <button id="btnSaveMaxDeals" class="btn tiny ghost">Aplicar</button>
+        <span id="maxDealsHint" class="muted tiny"></span>
+      </div>
+      <div class="start-tools">
+        <span class="muted tiny">Top 20 disponíveis</span>
+        <div class="head-actions">
+          <button class="btn tiny ghost" id="btnAddAll">Todos</button>
+          <button class="btn tiny ghost" id="btnAddNone">Limpar</button>
+        </div>
+      </div>
+      <div id="addSymbolPicker" class="symbol-picker-grid"></div>
+      <div id="addSymbolSummary" class="start-summary"></div>
+    </div>
+    <footer class="modal-foot">
+      <button id="btnConfirmAddSymbols" class="btn primary big">Adicionar selecionados</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ============================== CONFIRM / BACKTEST ============================== -->
+<div id="confirmModal" class="modal" aria-hidden="true">
+  <div class="modal-card small">
+    <header class="modal-head">
+      <h2 id="confirmTitle">Confirmar</h2>
+    </header>
+    <div class="modal-body"><p id="confirmText" class="muted"></p></div>
+    <footer class="modal-foot">
+      <button id="btnConfirmNo" class="btn ghost">Cancelar</button>
+      <button id="btnConfirmYes" class="btn danger">Confirmar</button>
+    </footer>
+  </div>
+</div>
+
+<div id="backtestModal" class="modal" aria-hidden="true">
+  <div class="modal-card wide">
+    <header class="modal-head">
+      <div>
+        <h2>Backtest</h2>
+        <p class="muted tiny" id="btSubtitle">—</p>
+      </div>
+      <button id="btnCloseBacktest" class="icon-btn">✕</button>
+    </header>
+    <div class="modal-body">
+      <div id="btMetrics" class="bt-metrics">
+        <div class="bt-metric"><label>Retorno</label><strong id="btReturn">—</strong></div>
+        <div class="bt-metric"><label>PnL</label><strong id="btPnl">—</strong></div>
+        <div class="bt-metric"><label>Trades</label><strong id="btTrades">—</strong></div>
+        <div class="bt-metric"><label>Win rate</label><strong id="btWin">—</strong></div>
+        <div class="bt-metric"><label>Profit factor</label><strong id="btPf">—</strong></div>
+        <div class="bt-metric"><label>Drawdown</label><strong id="btDd">—</strong></div>
+      </div>
+      <div id="btSymbols" class="bt-symbols"></div>
+      <div id="btChart" class="mini-chart bt-chart"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/assets/app.js?v=1.2.0"></script>
+</body>
+</html>
