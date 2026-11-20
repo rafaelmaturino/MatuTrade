@@ -1,0 +1,14 @@
+[Unit]
+Description=MatuTrade (Lighter)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/maturino/Documentos/pi/Robo_DCA
+ExecStart=/home/maturino/Documentos/pi/Robo_DCA/.venv/bin/python -m lighter_bot.run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
