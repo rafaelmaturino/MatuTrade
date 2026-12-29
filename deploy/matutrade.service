@@ -5,8 +5,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/maturino/Documentos/pi/Robo_DCA
-ExecStart=/home/maturino/Documentos/pi/Robo_DCA/.venv/bin/python -m lighter_bot.run
+# Ajuste o caminho abaixo para a pasta onde voce clonou o projeto.
+WorkingDirectory=%h/MatuTrade
+ExecStart=%h/MatuTrade/.venv/bin/python -m lighter_bot.run
 Restart=always
 RestartSec=5
 

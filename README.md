@@ -1,31 +1,68 @@
-# 🤖 MatuTrade — Robô Lighter
+# MatuTrade — Robô de trading na Lighter (Supertrend + DCA/Martingale)
 
-Robô de **Martingale / DCA** rodando na **[Lighter](https://app.lighter.xyz)** (perpétuos, mainnet), com dashboard local em tempo real, gestão de risco, backtest integrado e **autostart no PC**.
+Robô de trading automatizado para contratos perpétuos na **[Lighter](https://app.lighter.xyz)**, com dashboard web local em tempo real, gestão de risco, backtest integrado e modo paper. A entrada padrão segue o **Supertrend** (comprado em tendência de alta, vendido em tendência de baixa) e a posição é gerenciada com ordens de segurança em escala (DCA/Martingale), take profit sobre o preço médio, trailing take profit e stop loss.
 
-![dashboard](docs/dashboard.png)
+![Dashboard do MatuTrade](docs/dashboard.png)
 
-> **Entrada padrão: Supertrend (1h)** — comprado em tendência de alta, vendido em tendência de baixa. EMA, MACD, ADX, Ichimoku, Donchian, RSI e entrada imediata também estão disponíveis.
-
----
-
-## ✨ Recursos
-
-| Categoria | Recursos |
-|---|---|
-| **Estratégia** | Ordem base + ordens de segurança (DCA) com desvio/volume escalonados, TP sobre preço médio, stop loss e **trailing take profit** |
-| **Entradas** | **Supertrend (padrão)** · EMA 50/200 · MACD · ADX/DI · Ichimoku · Donchian · RSI · imediata — sobre candles fechados, **comprado e vendido** |
-| **Saídas** | Trailing TP (ativação + recuo), TP fixo opcional, stop loss, fechamento manual e por troca de ativo |
-| **Risco** | Exposição máxima, perda diária, drawdown máximo, perdas consecutivas, cooldown pós-loss e travamento automático (halt) |
-| **Execução** | API da Lighter via `lighter-sdk`: transações assinadas, ordens a mercado com preço de pior caso, `reduceOnly`, preço médio real da posição |
-| **Dados** | Candles REST + **WebSocket** da Lighter (`market_stats`), top 20 por market cap (CoinGecko) e fallback REST |
-| **Dashboard** | Candles + **linha do Supertrend**, marcadores de trades, linhas de preço médio/TP/SL/DCA, curva de capital, deals, risco, log e KPIs |
-| **Persistência** | SQLite próprio (`data/lighter.db`) + `lighter_bot/lighter_config.yaml` editável pelo painel |
-| **Conciliação** | Confere a posição real antes/depois das ordens, adota o `avg_entry_price`, detecta posições externas e evita ordens duplicadas |
-| **Autostart** | Serviço `systemd --user` que sobe no boot e inicia o trading automaticamente |
+> **Estado do projeto:** esta é a geração de **novembro de 2026** do MatuTrade, focada em um único robô na Lighter. O projeto evoluiu depois para uma plataforma multi-tenant privada; este repositório fica como registro/portfólio da geração original e não recebe mais funcionalidades.
 
 ---
 
-## 🚀 Início rápido
+## Como funciona
+
+Para cada ativo o robô abre no máximo **um deal** (long ou short):
+
+1. **Sinal de entrada** — calculado sobre candles fechados (padrão: 1h). O indicador padrão é o **Supertrend (ATR 10 × 3)**: tendência de alta abre long, tendência de baixa abre short, sem tendência o robô aguarda. Também estão disponíveis EMA 50/200, MACD, ADX/DI, Ichimoku, Donchian, RSI e entrada imediata.
+2. **Ordem base** — notional configurável (padrão US$ 10) com alavancagem configurável (padrão 10x).
+3. **Ordens de segurança (DCA)** — se o preço andar contra a posição, novas ordens entram com desvio e volume escalonados:
+
+   ```
+   desvio_i  = price_deviation_pct × deviation_scale^(i-1)
+   gatilho_i = último_fill × (1 ∓ desvio_i/100)     (∓ = long/short)
+   volume_i  = safety_order_usd × safety_order_scale^(i-1)
+   ```
+
+4. **Saída** — take profit sobre o preço médio da posição, com **trailing take profit** (ao atingir a ativação, o alvo vira um stop móvel que realiza o lucro no recuo), stop loss opcional, fechamento manual pelo painel e botão **Panic** (fecha tudo a mercado).
+5. **Conciliação** — antes e depois de cada ordem o robô confere a posição real na corretora, adota o preço médio real (`avg_entry_price`), detecta posições abertas fora do robô e evita ordens duplicadas.
+
+### Gestão de risco
+
+Limites configuráveis em `lighter_bot/lighter_config.yaml` (editável também pelo painel):
+
+- `max_open_deals` — posições simultâneas
+- `max_exposure_pct` — notional total em relação ao equity
+- `max_daily_loss_pct` — perda diária máxima
+- `max_drawdown_pct` — drawdown máximo
+- `max_consecutive_losses` — travamento (halt) após N perdas seguidas
+- `cooldown_after_loss_sec` / `manual_close_cooldown_sec` — pausas após loss e após fechamento manual
+
+Ao atingir um limite, o robô para de abrir novos deals até ser liberado pelo painel (`POST /api/risk/reset`).
+
+### Dados e execução
+
+- Candles via REST e preços via **WebSocket** (`market_stats`) da Lighter, com fallback REST.
+- Lista de ativos a partir do **top 20 por market cap** (CoinGecko), validada contra os mercados da Lighter.
+- Ordens como transações assinadas via `lighter-sdk` (não é HMAC), a mercado com preço de pior caso (slippage configurável em bps) e `reduceOnly` nos fechamentos.
+- Persistência em SQLite próprio e configuração em YAML.
+
+---
+
+## Dashboard
+
+Painel local (HTML/CSS/JS + lightweight-charts) servido pelo próprio robô:
+
+- Gráfico de candles com a **linha do Supertrend**, marcadores de entrada/DCA/fechamento e linhas de preço médio, TP, SL e próxima ordem de segurança.
+- Curva de capital, KPIs (equity, PnL, win rate, drawdown), deals abertos e histórico, painel de risco e log de execução em tempo real (WebSocket).
+- Controles: iniciar (paper ou live, escolhendo os ativos), parar mantendo posições, **Panic**, fechar/trocar ativo, adicionar/remover ativos com o robô rodando e editar a configuração.
+- **Backtest** do ativo atual ou da carteira top 20, com métricas e curva de capital, aplicando taxa e slippage sobre candles da Lighter.
+
+> ⚠️ O dashboard e a API **não têm autenticação** — foram feitos para rodar só em `127.0.0.1`. Não exponha a porta na rede/internet sem colocar autenticação na frente.
+
+---
+
+## Instalação
+
+Requer Python 3.11+ (recomendado) e acesso à Lighter.
 
 ```bash
 git clone https://github.com/rafaelmaturino/MatuTrade.git
@@ -34,194 +71,99 @@ cd MatuTrade
 python3 -m venv .venv
 .venv/bin/pip install -r lighter_bot/requirements.txt
 
-cp .env.example .env      # preencha as chaves da Lighter (veja abaixo)
+cp .env.example .env   # preencha as chaves (veja abaixo)
 .venv/bin/python -m lighter_bot.run
-# ➜ http://127.0.0.1:8100
+# painel em http://127.0.0.1:8100
 ```
 
-> **Paper** funciona sem chaves: selecione **Paper** no modal de início. **Live** exige as chaves da Lighter.
+Sem chaves, o robô roda em modo **paper** (simulação com saldo fictício): basta selecionar **Paper** ao iniciar pelo painel. Ordens reais (**live**) exigem as chaves da Lighter.
 
----
+### Configurando as chaves da Lighter
 
-## 🔑 Configurando na Lighter
-
-1. Acesse **<https://app.lighter.xyz>**, conecte a carteira e **deposite USDC**.
-2. Anote o **Account Index** da sua conta (aparece no perfil/URL).
-3. Vá em **API Keys** → criar chave e anote:
-   - **API Key Index** (0–254; os índices 0–3 são reservados ao app — use **4 ou mais**)
-   - **Private Key** da API key (hex, começa com `0x`) — aparece **uma única vez**
-4. Preencha o `.env`:
+1. Acesse <https://app.lighter.xyz>, conecte a carteira e deposite USDC.
+2. Anote o **Account Index** da conta.
+3. Em **API Keys**, crie uma chave e anote o **API Key Index** (use 4 ou mais; 0–3 são reservados ao app) e a **private key** da API key (hex, começa com `0x`, exibida uma única vez). Não é a chave da sua carteira.
+4. Preencha o `.env` (nunca versione esse arquivo — ele já está no `.gitignore`):
 
 ```env
-LIGHTER_PRIVATE_KEY=0x...        # private key da API key (não é a chave da carteira L1)
-LIGHTER_ACCOUNT_INDEX=12345      # índice da conta
-LIGHTER_API_KEY_INDEX=4          # índice da API key
-LIGHTER_NETWORK=mainnet          # mainnet | testnet
+LIGHTER_PRIVATE_KEY=          # private key da API key
+LIGHTER_ACCOUNT_INDEX=        # índice da conta
+LIGHTER_API_KEY_INDEX=4       # índice da API key
+LIGHTER_NETWORK=mainnet       # mainnet | testnet
 LIGHTER_HOST=127.0.0.1
 LIGHTER_PORT=8100
-LIGHTER_AUTO_START=false         # true = inicia o trading no boot
-LIGHTER_SYMBOLS=BTCUSDT          # ativos do autostart (separados por vírgula)
-LIGHTER_LIVE_SLIPPAGE_BPS=10     # folga do preço de pior caso nas ordens
+LIGHTER_AUTO_START=false      # true = começa a operar ao subir o processo
+LIGHTER_SYMBOLS=BTCUSDT       # ativos do autostart, separados por vírgula
+LIGHTER_LIVE_SLIPPAGE_BPS=10  # folga do preço de pior caso nas ordens
 ```
 
-5. Rode `.venv/bin/python -m lighter_bot.run` e acesse **http://127.0.0.1:8100**.
-6. Clique em **Iniciar → Live** (ou **Paper** para simular). No modo **Live**, as ordens são reais.
+A estratégia (ordem base, DCA, TP/SL, trailing, indicador, timeframe) e os limites de risco ficam em `lighter_bot/lighter_config.yaml` e podem ser ajustados pelo painel.
 
-> **Testnet:** `LIGHTER_NETWORK=testnet` (+ `testnet.zklighter.elliot.ai`). A API da testnet pode ficar indisponível (HTTP 502) — valide em paper antes.
+### Rodando como serviço (systemd --user)
 
-### Limites da Lighter
-
-| Item | Valor |
-|---|---|
-| Taxas | **0,00% maker / 0,00% taker** (conta padrão) |
-| Ordem mínima | **$10** de notional |
-| Mercados | ~245 perpétuos (cripto e RWA) |
-| Rate limit | ~60 req/min (o robô usa WebSocket para preços) |
-| Dados | Candles REST `/api/v1/candles` + WS `market_stats` |
-| Ordens | Transações assinadas via `lighter-sdk` (não é HMAC) |
-
----
-
-## 📐 A estratégia
-
-Para cada ativo abre-se **um deal** (long ou short):
-
-```
-Ordem base:      notional BO  →  qty0 = BO / preço
-Ordem de segurança i (1..N):
-    desvio_i = price_deviation_pct × deviation_scale^(i-1)
-    gatilho_i = último_fill × (1 ∓ desvio_i/100)      (∓ = long/short)
-    volume_i  = safety_order_usd × safety_order_scale^(i-1)
-
-Preço médio = Σ(preço × qty) / Σ(qty)
-Take profit  = preço_médio × (1 ± TP%/100)   TP% = TP_base × tp_scale^(ordens preenchidas)
-Stop loss    = preço_médio × (1 ∓ SL%/100)
-```
-
-**Filtro de tendência (Supertrend):** calculado sobre candles fechados (padrão 1h, ATR 10 × 3).
-- `tendência de alta` → abre **long**
-- `tendência de baixa` → abre **short**
-- sem tendência → aguarda
-
-**Trailing take profit:** ao atingir `trailing_activation_pct`, o alvo fixo é substituído por um stop móvel a `trailing_deviation_pct` do extremo — o lucro é realizado no recuo.
-
----
-
-## 🛡️ Gestão de risco
-
-- `max_open_deals` — posições simultâneas (padrão 20)
-- `max_exposure_pct` — notional total / equity (padrão 300%)
-- `max_daily_loss_pct` — perda diária (padrão 10%)
-- `max_drawdown_pct` — drawdown máximo (padrão 25%)
-- `max_consecutive_losses` — trava após N perdas seguidas
-- `cooldown_after_loss_sec` — espera após loss
-- `manual_close_cooldown_sec` — evita reentrada após fechar manualmente
-
----
-
-## 🖥️ Dashboard
-
-- **Top 20 market cap** (CoinGecko) validado na Lighter, com sparkline 7d e preço ao vivo.
-- **Gráfico** com candles, **linha do Supertrend** (verde/vermelha), marcadores de BUY/SELL/DCA/fechamento e linhas de preço médio, TP, SL e próxima DCA.
-- **Controles**: Iniciar (modal com ambiente e ativos), Parar (mantém posições) e **Panic** (fecha tudo a mercado).
-- **Posições abertas**: Fechar (ordem a mercado) e **Trocar ativo**; lista rolável com PnL, TP/SL, DCA e progresso.
-- **Ativos do robô**: adicionar/remover ativos com o robô rodando.
-- **Configurações** (⚙): estratégia, indicador de tendência, timeframe, DCA, trailing e risco.
-- **Backtest**: símbolo atual ou **Top 20** com métricas e curva de capital.
-
----
-
-## ⚙️ Autostart no PC (systemd --user)
-
-O repositório inclui `deploy/matutrade.service` e `deploy/README.md`:
+O repositório inclui um exemplo em `deploy/`:
 
 ```bash
 mkdir -p ~/.config/systemd/user
 cp deploy/matutrade.service ~/.config/systemd/user/
+# ajuste WorkingDirectory/ExecStart para o caminho onde você clonou o projeto
 systemctl --user daemon-reload
 systemctl --user enable --now matutrade
-loginctl enable-linger "$USER"     # sobe no boot sem login
+loginctl enable-linger "$USER"   # opcional: sobe no boot sem login
 ```
 
-Com `LIGHTER_AUTO_START=true`, o robô começa a operar automaticamente após o boot.
+Com `LIGHTER_AUTO_START=true`, o robô já começa a operar ao subir — use com cautela.
+
+### Testes
 
 ```bash
-systemctl --user status matutrade
-journalctl --user -u matutrade -f
-systemctl --user restart matutrade
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest tests -q
 ```
+
+A suíte cobre a matemática da estratégia, indicadores (incl. Supertrend), gestão de risco, execução e os adaptadores da Lighter.
 
 ---
 
-## 🔌 API
+## Arquitetura
 
 ```
-GET  /api/health | /api/status | /api/state | /api/markets | /api/candles
-GET  /api/deals | /api/trades | /api/equity | /api/logs | /api/config
-PUT  /api/config
-POST /api/bot/start | /api/bot/stop | /api/bot/panic | /api/risk/reset
-POST /api/backtest | /api/backtest/portfolio
-POST /api/deals/{symbol}/close
-POST /api/bot/symbols                    { add:[...], remove:[...], close_removed:bool }
-POST /api/bot/limits                     { max_open_deals:int }
-GET  /api/positions/external | POST /api/positions/{symbol}/close
-WS   /ws                                 (snapshots, logs e eventos)
+lighter_bot/            robô Lighter (ponto de entrada)
+  run.py                entrypoint
+  api.py                FastAPI + WebSocket + dashboard (porta 8100)
+  broker.py             ordens assinadas via lighter-sdk (reduceOnly, alavancagem)
+  public.py             dados públicos (candles, mercados, tickers)
+  feed.py               WebSocket de preços + fallback REST
+  engine.py             motor do robô ligado à Lighter
+  settings.py           configuração via .env (LIGHTER_*)
+  lighter_config.yaml   estratégia e risco
+backend/                motor compartilhado
+  engine/strategy.py    matemática do DCA/Martingale
+  engine/risk.py        limites, cooldowns e halt
+  engine/bot.py         orquestrador de deals
+  engine/backtest.py    simulação sobre candles
+  market/               indicadores (Supertrend, EMA, MACD, ADX, Ichimoku,
+                        Donchian, RSI, ATR), feed e top 20 (CoinGecko)
+  exchange/             adaptadores (paper, público e legado Bybit)
+  models.py, store.py   modelos e persistência SQLite
+frontend/               dashboard (HTML/CSS/JS)
+tests/                  testes automatizados (pytest)
+deploy/                 exemplo de serviço systemd
+docs/                   imagem do dashboard
 ```
+
+Principais endpoints da API local: `GET /api/status`, `/api/state`, `/api/markets`, `/api/candles`, `/api/deals`, `/api/trades`, `/api/equity`, `/api/logs`, `/api/config`; `PUT /api/config`; `POST /api/bot/start|stop|panic`, `/api/backtest`, `/api/backtest/portfolio`, `/api/deals/{symbol}/close`, `/api/risk/reset`; WebSocket em `/ws`.
 
 ---
 
-## 🧱 Arquitetura
+## Riscos — leia antes de usar
 
-```
-lighter_bot/
-  api.py            FastAPI + WebSocket + dashboard (porta 8100)
-  broker.py         LighterBroker (lighter-sdk: ordens assinadas, reduceOnly, leverage)
-  public.py         dados públicos (candles, mercados, tickers)
-  feed.py           WebSocket market_stats + fallback REST
-  engine.py         LighterEngine (herda o motor, troca só a corretora)
-  settings.py       LIGHTER_* / .env
-  run.py            entrypoint
-backend/            motor compartilhado
-  engine/strategy.py   matemática pura do martingale
-  engine/risk.py       limites, cooldowns, halt
-  engine/bot.py        orquestrador (base)
-  engine/backtest.py   simulação sobre candles
-  market/trend.py      Supertrend, EMA, MACD, ADX, Ichimoku, Donchian
-  market/indicators.py EMA/RSI/ATR/MACD/ADX/Supertrend
-  models.py / store.py / settings.py
-frontend/           dashboard (HTML/CSS/JS + lightweight-charts)
-tests/              53 testes
-deploy/             serviço systemd + instruções
-```
+- **Trading automatizado pode perder todo o capital.** Perpétuos com alavancagem amplificam perdas e podem liquidar a posição.
+- **Martingale/DCA acumula posição contra a tendência.** Em um movimento adverso prolongado, as ordens de segurança aumentam a exposição rapidamente; os limites de risco reduzem, mas não eliminam esse risco.
+- Backtest e paper **não garantem** resultado futuro: slippage, liquidez, taxas, falhas de rede/API e diferenças de execução mudam o resultado real.
+- Comece em **paper**, valide a configuração e, se for para live, use capital pequeno que você pode perder. Nunca compartilhe a private key da API e prefira uma chave só com permissão de trade.
+- Este software é fornecido **como está**, para fins educacionais e de portfólio, sem qualquer promessa de lucro. Use por sua conta e risco.
 
----
+## Licença
 
-## 📊 Backtest
-
-- **Dashboard:** botão **Backtest** (símbolo atual) ou **Top 20** (carteira) — usa candles da Lighter e aplica taxa/slippage.
-- **API:** `POST /api/backtest/portfolio` com `{ "interval": "60", "candles": 300 }`.
-- Também há o backtest por símbolo: `POST /api/backtest`.
-
----
-
-## 🧪 Testes
-
-```bash
-.venv/bin/python -m pytest tests -q     # 53 testes
-```
-
----
-
-## 🔒 Segurança
-
-- O `.env` **nunca** é versionado (está no `.gitignore`). Nunca compartilhe a private key da API.
-- O dashboard escuta apenas em `127.0.0.1` — não exponha sem autenticação.
-- A API key precisa apenas de permissão de **trade** (sem saque).
-- Comece em **paper**, valide no backtest e depois use **live** com pouco capital.
-- A testnet pode estar indisponível (502); a mainnet está operacional.
-
----
-
-## ⚠️ Aviso
-
-Trading de criptomoedas envolve risco elevado, incluindo perda total do capital. Martingale/DCA pode acumular posições rapidamente em tendências adversas. Este software é fornecido **como está**, para fins educacionais — use por sua conta e risco.
+Este repositório ainda **não tem arquivo de licença** — ou seja, por padrão todos os direitos ficam reservados ao autor. Se quiser reutilizar o código, abra uma issue para combinar.
